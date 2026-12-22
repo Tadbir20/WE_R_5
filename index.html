@@ -311,9 +311,17 @@
       </div>
     </div>
 
-    <div id="appContainer" class="hidden flex h-screen overflow-hidden">
+    <div id="appContainer" class="hidden flex h-[100dvh] overflow-hidden relative">
+      <!-- Mobile/Tablet Sidebar Backdrop -->
+      <div
+        id="sidebarBackdrop"
+        onclick="closeSidebar()"
+        class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] z-40 lg:hidden"
+        aria-hidden="true"
+      ></div>
+
       <!-- Sidebar -->
-      <aside class="w-64 bg-indigo-900 text-white flex flex-col hidden md:flex">
+      <aside class="w-64 sm:w-72 lg:w-64 bg-indigo-900 text-white flex flex-col hidden lg:flex flex-shrink-0">
         <div
           class="p-5 text-2xl font-bold border-b border-indigo-800 flex items-center justify-between"
         >
@@ -321,15 +329,25 @@
             <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center font-black text-white text-sm shadow-sm">5</div>
             <span class="tracking-wide text-xl font-extrabold text-white">We_R_5</span>
           </div>
-          <button
-            onclick="logout()"
-            class="text-sm text-red-300 hover:text-red-100"
-            title="লগআউট"
-          >
-            <i class="fas fa-sign-out-alt"></i>
-          </button>
+          <div class="flex items-center gap-3">
+            <button
+              onclick="logout()"
+              class="text-sm text-red-300 hover:text-red-100 p-1.5"
+              title="লগআউট"
+            >
+              <i class="fas fa-sign-out-alt"></i>
+            </button>
+            <button
+              onclick="closeSidebar()"
+              class="lg:hidden text-indigo-200 hover:text-white text-xl p-1"
+              title="মেনু বন্ধ করুন"
+              aria-label="মেনু বন্ধ করুন"
+            >
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
         </div>
-        <nav class="flex-1 p-4 space-y-2">
+        <nav class="flex-1 p-3 lg:p-4 space-y-1.5 lg:space-y-2 overflow-y-auto">
           <button
             onclick="switchTab('dashboard')"
             id="nav-dashboard"
@@ -397,38 +415,51 @@
       </aside>
 
       <!-- Main Content Area -->
-      <div class="flex-1 flex flex-col overflow-y-auto relative">
-        <!-- Top Header -->
+      <div class="flex-1 flex flex-col min-w-0 overflow-y-auto overflow-x-hidden relative">
+        <!-- Top Header (Mobile & Tablet) -->
         <header
-          class="bg-white shadow-sm p-4 flex justify-between items-center md:hidden"
+          class="bg-white/95 backdrop-blur-md shadow-sm px-3.5 py-2.5 sm:px-5 sm:py-3 flex justify-between items-center lg:hidden sticky top-0 z-30 border-b border-gray-100"
         >
-          <div class="flex items-center gap-2">
-            <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center font-black text-white text-xs shadow-sm">5</div>
-            <span class="text-xl font-bold text-indigo-900">We_R_5</span>
-          </div>
-          <div class="flex items-center gap-4">
-            <button onclick="logout()" class="text-red-500 text-lg">
-              <i class="fas fa-sign-out-alt"></i>
-            </button>
-            <button onclick="toggleSidebar()" class="text-gray-700 text-xl">
+          <div class="flex items-center gap-2 min-w-0">
+            <button
+              onclick="toggleSidebar()"
+              class="w-10 h-10 -ml-1 rounded-xl text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center justify-center text-lg transition flex-shrink-0"
+              aria-label="মেনু খুলুন"
+            >
               <i class="fas fa-bars"></i>
+            </button>
+            <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center font-black text-white text-xs shadow-sm flex-shrink-0">5</div>
+            <span class="text-lg sm:text-xl font-extrabold text-indigo-900 tracking-tight truncate">We_R_5</span>
+            <span
+              id="mobileActiveTabLabel"
+              class="text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded-full truncate"
+            >ড্যাশবোর্ড</span>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <button
+              onclick="logout()"
+              class="w-10 h-10 rounded-xl text-red-500 hover:bg-red-50 flex items-center justify-center text-base transition"
+              title="লগআউট"
+              aria-label="লগআউট"
+            >
+              <i class="fas fa-sign-out-alt"></i>
             </button>
           </div>
         </header>
 
-        <main class="p-6">
+        <main class="p-3 sm:p-4 lg:p-6">
           <!-- 1. Dashboard Tab -->
-          <section id="tab-dashboard" class="space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <section id="tab-dashboard" class="space-y-4 sm:space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
               <div>
-                <h2 class="text-2xl font-bold text-gray-800">
+                <h2 class="text-xl sm:text-2xl font-bold text-gray-800">
                   মাসের সারসংক্ষেপ (Dashboard)
                 </h2>
                 <p class="text-xs text-gray-500 mt-0.5">
                   নির্বাচিত মাসের জমা, খরচ, মিল রেট ও সক্রিয় সদস্যদের হিসাব
                 </p>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <label for="dashboardMonthSelect" class="text-xs font-bold text-gray-600 whitespace-nowrap">
                   মাস নির্বাচন:
                 </label>
@@ -451,7 +482,7 @@
             </div>
 
             <!-- Stats Cards -->
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               <div
                 class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-indigo-600"
               >
@@ -498,7 +529,7 @@
             <!-- Member Balance Summary Table (Accounts of members) -->
             <div
               id="dashboardMemberAccountsCard"
-              class="bg-white rounded-xl shadow-sm p-6 overflow-x-auto"
+              class="bg-white rounded-xl shadow-sm p-4 sm:p-6"
             >
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <div>
@@ -511,7 +542,7 @@
                 </div>
 
                 <!-- Admin-Only Toggle: Member Visibility Switch -->
-                <div class="admin-only flex items-center gap-2.5 bg-indigo-50/70 border border-indigo-200 px-3.5 py-1.5 rounded-xl shadow-2xs">
+                <div class="admin-only flex flex-wrap items-center gap-2 sm:gap-2.5 bg-indigo-50/70 border border-indigo-200 px-3 sm:px-3.5 py-1.5 rounded-xl shadow-2xs w-fit">
                   <span class="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
                     <i class="fas fa-eye text-indigo-600"></i> মেম্বারদের প্রদর্শন:
                   </span>
@@ -540,6 +571,7 @@
                 <i class="fas fa-eye-slash text-amber-600 text-base flex-shrink-0"></i>
                 <span><strong>বিজ্ঞপ্তি:</strong> এই 'Accounts of members' সেকশনটি বর্তমানে মেম্বারদের জন্য <strong>বন্ধ (OFF)</strong> করা আছে। সাধারণ সদস্যরা তাঁদের ড্যাশবোর্ডে এটি দেখতে পাচ্ছেন না। আপনি উপরের সুইচে ক্লিক করে যেকোনো সময় এটি পুনরায় চালু করতে পারেন।</span>
               </div>
+              <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
                 <thead>
                   <tr class="bg-gray-50 border-b text-gray-600 text-sm">
@@ -557,6 +589,7 @@
                   <!-- JS দিয়ে ডাটা লোড হবে -->
                 </tbody>
               </table>
+              </div>
             </div>
           </section>
 
@@ -567,7 +600,7 @@
                 সদস্য ব্যবস্থাপনা (Members)
               </h2>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
               <!-- Add Member Form -->
               <div class="bg-white p-6 rounded-xl shadow-sm h-fit">
                 <h3 class="text-lg font-bold text-gray-800 mb-4">
@@ -629,9 +662,9 @@
               </div>
               <!-- Members List -->
               <div
-                class="bg-white p-6 rounded-xl shadow-sm md:col-span-2 overflow-x-auto"
+                class="bg-white p-4 sm:p-6 rounded-xl shadow-sm lg:col-span-2"
               >
-                <div class="flex items-center justify-between mb-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div>
                     <h3 class="text-lg font-bold text-gray-800">
                       সকল নিবন্ধিত সদস্যের তালিকা
@@ -644,6 +677,7 @@
                     মোট: 0 জন
                   </span>
                 </div>
+                <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                   <thead>
                     <tr class="bg-gray-50 border-b text-gray-600 text-sm">
@@ -659,6 +693,7 @@
                     class="divide-y text-sm text-gray-700"
                   ></tbody>
                 </table>
+                </div>
               </div>
             </div>
 
@@ -737,7 +772,7 @@
             class="space-y-6 hidden admin-only-section"
           >
             <!-- Top Section: Deposit Entry Form & Filterable Deposit History -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
               
               <!-- Deposit Entry Form -->
               <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 h-fit">
@@ -789,7 +824,7 @@
               </div>
 
               <!-- Deposit History with Individual Member Filter -->
-              <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 md:col-span-2 space-y-4" id="depositHistoryContainer">
+              <div class="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-gray-100 lg:col-span-2 space-y-4" id="depositHistoryContainer">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
                   <div>
                     <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
@@ -1052,7 +1087,7 @@
             </div>
 
             <!-- Two Columns: Entry Form + History Table -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
               <!-- Expense Form -->
               <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 h-fit">
                 <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
@@ -1106,7 +1141,7 @@
               </div>
 
               <!-- Expense History Table -->
-              <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 md:col-span-2 space-y-4">
+              <div class="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-gray-100 lg:col-span-2 space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
                   <div>
                     <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
@@ -1244,7 +1279,7 @@
                   </div>
                 </div>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
                 <div
                   class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-indigo-600"
                 >
@@ -1295,6 +1330,7 @@
                   <h3 class="text-lg font-bold text-gray-800 mb-4">
                     জমার বিবরণী
                   </h3>
+                  <div class="overflow-x-auto">
                   <table class="w-full text-left border-collapse">
                     <thead>
                       <tr class="bg-gray-50 border-b text-gray-600 text-sm">
@@ -1307,6 +1343,7 @@
                       class="divide-y text-sm text-gray-700"
                     ></tbody>
                   </table>
+                  </div>
                 </div>
                 <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                   <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
@@ -1533,7 +1570,7 @@
             </div>
 
             <div id="mydetailsmemberDetailsContent" class="space-y-6">
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
                 <div
                   class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-indigo-600"
                 >
@@ -1596,6 +1633,7 @@
                   <h3 class="text-lg font-bold text-gray-800 mb-4">
                     আমার জমার বিবরণী
                   </h3>
+                  <div class="overflow-x-auto">
                   <table class="w-full text-left border-collapse">
                     <thead>
                       <tr class="bg-gray-50 border-b text-gray-600 text-sm">
@@ -1608,11 +1646,13 @@
                       class="divide-y text-sm text-gray-700"
                     ></tbody>
                   </table>
+                  </div>
                 </div>
                 <div class="bg-white p-6 rounded-xl shadow-sm">
                   <h3 class="text-lg font-bold text-gray-800 mb-4">
                     আমার মিলের বিবরণী
                   </h3>
+                  <div class="overflow-x-auto">
                   <table class="w-full text-left border-collapse">
                     <thead>
                       <tr class="bg-gray-50 border-b text-gray-600 text-sm">
@@ -1627,6 +1667,7 @@
                       class="divide-y text-sm text-gray-700"
                     ></tbody>
                   </table>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1673,7 +1714,7 @@
           <section id="tab-member-files" class="space-y-6 hidden admin-only-section">
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <h2 class="text-2xl font-bold text-gray-800">
                     <i class="fas fa-id-card text-indigo-600 mr-1.5"></i>সদস্য ফাইল ও ডকুমেন্টস (Member Profiles)
                   </h2>
@@ -1691,14 +1732,14 @@
                   id="memberFileSearch"
                   oninput="filterMemberFiles()"
                   placeholder="সদস্যের নাম বা ফোন দিয়ে খুঁজুন..."
-                  class="border rounded-xl px-4 py-2.5 text-sm pl-9 w-72 focus:outline-indigo-500 bg-white shadow-sm"
+                  class="border rounded-xl px-4 py-2.5 text-sm pl-9 w-full sm:w-72 focus:outline-indigo-500 bg-white shadow-sm"
                 />
                 <i class="fas fa-search absolute left-3 top-3.5 text-gray-400 text-xs"></i>
               </div>
             </div>
 
             <!-- Member Files Cards Grid -->
-            <div id="memberFilesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div id="memberFilesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               <!-- Rendered by js/memberFiles.js -->
             </div>
           </section>
@@ -1711,9 +1752,9 @@
       id="memberDossierModal"
       class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 md:p-6 hidden overflow-y-auto"
     >
-      <div class="bg-white rounded-3xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden my-auto border border-gray-100">
+      <div class="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-4xl max-h-[94dvh] flex flex-col overflow-hidden my-auto border border-gray-100">
         <!-- Modal Header -->
-        <div class="px-6 py-4 bg-indigo-900 text-white flex items-center justify-between">
+        <div class="px-4 sm:px-6 py-3.5 sm:py-4 bg-indigo-900 text-white flex items-center justify-between gap-3">
           <div class="flex items-center gap-3">
             <span class="w-10 h-10 rounded-xl bg-indigo-800 flex items-center justify-center text-lg">
               <i class="fas fa-folder-open text-indigo-200"></i>
@@ -1729,11 +1770,11 @@
         </div>
 
         <!-- Modal Body (Scrollable) -->
-        <div class="p-6 overflow-y-auto space-y-6">
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+        <div class="p-4 sm:p-6 overflow-y-auto space-y-5 sm:space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             
             <!-- Left Column: Personal Information Form -->
-            <div class="md:col-span-6 space-y-4 border-r md:pr-6 border-gray-100">
+            <div class="lg:col-span-6 space-y-4 border-b pb-6 lg:border-b-0 lg:pb-0 lg:border-r lg:pr-6 border-gray-100">
               <div class="flex items-center gap-4 p-4 bg-indigo-50/60 rounded-2xl border border-indigo-100">
                 <div class="relative group">
                   <img
@@ -1775,7 +1816,7 @@
                   <label class="block text-xs font-semibold text-gray-600 mb-1">নাম (Name)</label>
                   <input type="text" id="dossierName" required class="w-full border rounded-xl px-3 py-2 text-sm focus:outline-indigo-500" />
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-1">মোবাইল নম্বর (Phone)</label>
                     <input type="tel" id="dossierPhone" required class="w-full border rounded-xl px-3 py-2 text-sm focus:outline-indigo-500" />
@@ -1785,7 +1826,7 @@
                     <input type="text" id="dossierRoom" required class="w-full border rounded-xl px-3 py-2 text-sm focus:outline-indigo-500" />
                   </div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-1">লগইন পিন (PIN)</label>
                     <input type="text" id="dossierPin" required class="w-full border rounded-xl px-3 py-2 text-sm focus:outline-indigo-500" />
@@ -1813,7 +1854,7 @@
             </div>
 
             <!-- Right Column: Documents and Necessary Pictures -->
-            <div class="md:col-span-6 space-y-5">
+            <div class="lg:col-span-6 space-y-5">
               
               <!-- NID / ID Card Section -->
               <div class="bg-gray-50 p-4 rounded-2xl border border-gray-200">
@@ -1852,7 +1893,7 @@
                 <!-- Upload New Document Form -->
                 <div class="bg-gray-50 p-3 rounded-2xl border border-gray-200 space-y-2">
                   <p class="text-xs font-bold text-gray-700">নতুন ছবি বা নথি যোগ করুন:</p>
-                  <div class="flex gap-2">
+                  <div class="flex flex-col sm:flex-row gap-2">
                     <input
                       type="text"
                       id="uploadDocTitle"
@@ -1861,7 +1902,7 @@
                     />
                     <label
                       for="uploadDocInput"
-                      class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap shadow-sm"
+                      class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap shadow-sm text-center"
                     >
                       <i class="fas fa-plus mr-1"></i> ফাইল বাছুন
                     </label>

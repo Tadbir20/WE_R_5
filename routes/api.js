@@ -1,7 +1,5 @@
 const express = require("express");
 const router = express.Router();
-const path = require("path");
-const fs = require("fs");
 const multer = require("multer");
 
 const Member = require("../models/Member");
@@ -10,28 +8,59 @@ const Expense = require("../models/Expense");
 const Meal = require("../models/Meal");
 const Setting = require("../models/Setting");
 const backupService = require("../services/backupService");
+const fileStorage = require("../services/fileStorageService");
 
-// Configure Multer for Member File/Photo uploads
-const uploadDir = path.join(__dirname, "..", "uploads", "members");
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
+const IS_VERCEL = Boolean(process.env.VERCEL);
+
+// Configure Multer in memory (stores uploaded files directly in MongoDB GridFS, zero disk writes)
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4MB (safe under Vercel's 4.5MB serverless request limit)
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_UPLOAD_BYTES },
+});
+
+// Helper: Serve a file stored in MongoDB GridFS
+async function serveGridFsFile(req, res) {
+  try {
+    const result = await fileStorage.getFileInfoAndStream(req.params.id);
+    if (!result) {
+      return res.status(404).json({ error: "File not found" });
+    }
+
+    const { fileDoc, stream } = result;
+    const contentType =
+      fileDoc.metadata?.contentType ||
+      fileDoc.contentType ||
+      fileStorage.inferContentType(fileDoc.filename);
+    const safeName =
+      fileDoc.metadata?.safeName ||
+      fileStorage.sanitizeFileName(fileDoc.filename);
+    const disposition = req.query.download === "1" ? "attachment" : "inline";
+
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Content-Disposition", `${disposition}; filename="${safeName}"`);
+    res.setHeader("Content-Length", String(fileDoc.length));
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+
+    stream.on("error", (streamErr) => {
+      console.error("GridFS stream error:", streamErr.message);
+      if (!res.headersSent) {
+        res.status(500).json({ error: "Failed to read file from database" });
+      } else {
+        res.end();
+      }
+    });
+
+    stream.pipe(res);
+  } catch (err) {
+    console.error("Error serving GridFS file:", err.message);
+    res.status(500).json({ error: err.message });
+  }
 }
 
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, uploadDir);
-  },
-  filename: function (req, file, cb) {
-    const ext = path.extname(file.originalname);
-    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    cb(null, `member-${req.params.id}-${uniqueSuffix}${ext}`);
-  },
-});
-
-const upload = multer({
-  storage: storage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
-});
+// ----- MongoDB GridFS File Serving API -----
+router.get("/files/:id", serveGridFsFile);
+router.get("/files/:id/:filename", serveGridFsFile);
 
 // ----- Members API -----
 router.get("/members", async (req, res) => {
@@ -137,8 +166,6 @@ router.post("/members", upload.single("nidPicFile"), async (req, res) => {
     } = req.body;
     const currentMonth = activeMonth || new Date().toISOString().slice(0, 7);
 
-    const nidPicUrl = req.file ? `/uploads/members/${req.file.filename}` : (req.body.nidPic || "");
-
     // Check if phone already registered (Existing member re-registering)
     const existingMember = await Member.findOne({ phone: phone ? phone.trim() : "" });
     if (existingMember) {
@@ -158,8 +185,28 @@ router.post("/members", upload.single("nidPicFile"), async (req, res) => {
         existingMember.presentAddress = presentAddress;
         existingMember.address = presentAddress;
       }
-      if (nidPicUrl) existingMember.nidPic = nidPicUrl;
-      await existingMember.save();
+
+      if (req.file) {
+        const oldNidPic = existingMember.nidPic;
+        const uploaded = await fileStorage.uploadBufferToGridFS({
+          buffer: req.file.buffer,
+          originalName: req.file.originalname,
+          contentType: req.file.mimetype,
+          memberId: existingMember._id,
+          memberName: existingMember.name,
+          memberPhone: existingMember.phone,
+          category: "nidPic",
+          title: `${existingMember.name} - NID / ID`,
+        });
+        existingMember.nidPic = uploaded.fileUrl;
+        await existingMember.save();
+        if (oldNidPic) {
+          fileStorage.deleteFileByUrl(oldNidPic).catch(console.error);
+        }
+      } else {
+        if (req.body.nidPic) existingMember.nidPic = req.body.nidPic;
+        await existingMember.save();
+      }
 
       return res.json({
         ...existingMember.toObject(),
@@ -168,7 +215,7 @@ router.post("/members", upload.single("nidPicFile"), async (req, res) => {
       });
     }
 
-    // New member registration
+    // New member registration (create instance first so GridFS file is grouped under newMember._id)
     const memberData = {
       ...req.body,
       name: name ? name.trim() : "",
@@ -180,13 +227,28 @@ router.post("/members", upload.single("nidPicFile"), async (req, res) => {
       emergencyContact: fatherPhone || req.body.emergencyContact || "",
       presentAddress: presentAddress || "",
       address: presentAddress || req.body.address || "",
-      nidPic: nidPicUrl,
+      nidPic: req.body.nidPic || "",
       activeMonths:
         Array.isArray(req.body.activeMonths) && req.body.activeMonths.length > 0
           ? req.body.activeMonths
           : [currentMonth],
     };
     const newMember = new Member(memberData);
+
+    if (req.file) {
+      const uploaded = await fileStorage.uploadBufferToGridFS({
+        buffer: req.file.buffer,
+        originalName: req.file.originalname,
+        contentType: req.file.mimetype,
+        memberId: newMember._id,
+        memberName: newMember.name,
+        memberPhone: newMember.phone,
+        category: "nidPic",
+        title: `${newMember.name} - NID / ID`,
+      });
+      newMember.nidPic = uploaded.fileUrl;
+    }
+
     await newMember.save();
     res.json(newMember);
   } catch (err) {
@@ -198,9 +260,26 @@ router.post("/members", upload.single("nidPicFile"), async (req, res) => {
 router.put("/members/:id", upload.single("nidPicFile"), async (req, res) => {
   try {
     const updateData = { ...req.body };
+    let oldNidPic = "";
+
     if (req.file) {
-      updateData.nidPic = `/uploads/members/${req.file.filename}`;
+      const existing = await Member.findById(req.params.id).lean();
+      if (!existing) return res.status(404).json({ error: "Member not found" });
+      oldNidPic = existing.nidPic || "";
+
+      const uploaded = await fileStorage.uploadBufferToGridFS({
+        buffer: req.file.buffer,
+        originalName: req.file.originalname,
+        contentType: req.file.mimetype,
+        memberId: existing._id,
+        memberName: updateData.name || existing.name,
+        memberPhone: updateData.phone || existing.phone,
+        category: "nidPic",
+        title: `${updateData.name || existing.name} - NID / ID`,
+      });
+      updateData.nidPic = uploaded.fileUrl;
     }
+
     if (updateData.fatherPhone) {
       updateData.emergencyContact = updateData.fatherPhone;
     }
@@ -212,13 +291,28 @@ router.put("/members/:id", upload.single("nidPicFile"), async (req, res) => {
       new: true,
       returnDocument: "after",
     });
+
+    if (oldNidPic && req.file) {
+      fileStorage.deleteFileByUrl(oldNidPic).catch(console.error);
+    }
+
     res.json(updated);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Upload Photo / NID / Document for a Member (Admin Only)
+// List all files stored in MongoDB GridFS for a specific member
+router.get("/members/:id/files", async (req, res) => {
+  try {
+    const files = await fileStorage.listMemberFiles(req.params.id);
+    res.json(files);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Upload Photo / NID / Document for a Member (stored permanently in MongoDB GridFS)
 router.post(
   "/members/:id/upload",
   upload.single("file"),
@@ -231,39 +325,73 @@ router.post(
       const member = await Member.findById(req.params.id);
       if (!member) return res.status(404).json({ error: "Member not found" });
 
-      const fileUrl = `/uploads/members/${req.file.filename}`;
       const uploadType = req.body.uploadType || "photo"; // 'photo', 'nidPic', 'document'
+      const title =
+        uploadType === "photo"
+          ? `${member.name} - Profile Photo`
+          : uploadType === "nidPic"
+          ? `${member.name} - NID / ID`
+          : req.body.title || req.file.originalname;
+
+      const uploaded = await fileStorage.uploadBufferToGridFS({
+        buffer: req.file.buffer,
+        originalName: req.file.originalname,
+        contentType: req.file.mimetype,
+        memberId: member._id,
+        memberName: member.name,
+        memberPhone: member.phone,
+        category: uploadType,
+        title,
+      });
+
+      const fileUrl = uploaded.fileUrl;
+      let oldFileUrl = "";
 
       if (uploadType === "photo") {
+        oldFileUrl = member.photo || "";
         member.photo = fileUrl;
       } else if (uploadType === "nidPic") {
+        oldFileUrl = member.nidPic || "";
         member.nidPic = fileUrl;
       } else {
         member.documents.push({
-          title: req.body.title || req.file.originalname,
-          fileUrl: fileUrl,
+          title,
+          fileUrl,
           uploadedAt: new Date(),
         });
       }
 
       await member.save();
-      res.json({ success: true, member, fileUrl });
+
+      if (oldFileUrl) {
+        fileStorage.deleteFileByUrl(oldFileUrl).catch(console.error);
+      }
+
+      res.json({ success: true, member, fileUrl, fileId: uploaded.fileId });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
   }
 );
 
-// Delete uploaded document
+// Delete uploaded document (also removes file from MongoDB GridFS)
 router.delete("/members/:id/document/:docId", async (req, res) => {
   try {
     const member = await Member.findById(req.params.id);
     if (!member) return res.status(404).json({ error: "Member not found" });
 
+    const docToDelete = member.documents.find(
+      (doc) => doc._id.toString() === req.params.docId
+    );
     member.documents = member.documents.filter(
       (doc) => doc._id.toString() !== req.params.docId
     );
     await member.save();
+
+    if (docToDelete && docToDelete.fileUrl) {
+      await fileStorage.deleteFileByUrl(docToDelete.fileUrl).catch(console.error);
+    }
+
     res.json({ success: true, member });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -272,6 +400,18 @@ router.delete("/members/:id/document/:docId", async (req, res) => {
 
 router.delete("/members/:id", async (req, res) => {
   try {
+    const member = await Member.findById(req.params.id).lean();
+    if (member) {
+      const urlsToDelete = [
+        member.photo,
+        member.nidPic,
+        ...(Array.isArray(member.documents) ? member.documents.map((d) => d.fileUrl) : []),
+      ].filter(Boolean);
+      await Promise.all(
+        urlsToDelete.map((url) => fileStorage.deleteFileByUrl(url).catch(console.error))
+      );
+    }
+
     await Member.findByIdAndDelete(req.params.id);
     await Deposit.deleteMany({ memberId: req.params.id });
     await Expense.deleteMany({ memberId: req.params.id });
@@ -407,8 +547,10 @@ router.post("/meals", async (req, res) => {
       );
     }
 
-    // Auto-update rolling backup in background
-    backupService.backupLast12Months().catch(console.error);
+    // Auto-update rolling backup in background (local filesystem mode only)
+    if (!IS_VERCEL) {
+      backupService.backupLast12Months().catch(console.error);
+    }
 
     res.json({ success: true });
   } catch (err) {
@@ -419,7 +561,9 @@ router.post("/meals", async (req, res) => {
 router.delete("/meals/:id", async (req, res) => {
   try {
     await Meal.findByIdAndDelete(req.params.id);
-    backupService.backupLast12Months().catch(console.error);
+    if (!IS_VERCEL) {
+      backupService.backupLast12Months().catch(console.error);
+    }
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -427,9 +571,11 @@ router.delete("/meals/:id", async (req, res) => {
 });
 
 // ----- Backup API (Last 12 Months) -----
-router.get("/backups", (req, res) => {
+router.get("/backups", async (req, res) => {
   try {
-    const list = backupService.listBackups();
+    const list = IS_VERCEL
+      ? await backupService.listBackupsFromDB()
+      : backupService.listBackups();
     res.json(list);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -438,6 +584,12 @@ router.get("/backups", (req, res) => {
 
 router.post("/backups/create", async (req, res) => {
   try {
+    if (IS_VERCEL) {
+      const months = backupService.getLast12Months();
+      const list = await backupService.listBackupsFromDB();
+      return res.json({ success: true, backedUpMonths: months, backups: list });
+    }
+
     const months = await backupService.backupLast12Months();
     const list = backupService.listBackups();
     res.json({ success: true, backedUpMonths: months, backups: list });
@@ -448,6 +600,11 @@ router.post("/backups/create", async (req, res) => {
 
 router.get("/backups/data/:month", async (req, res) => {
   try {
+    if (IS_VERCEL) {
+      const data = await backupService.buildMonthBackupData(req.params.month);
+      return res.json(data);
+    }
+
     // Generate fresh backup to ensure 100% sync with live database
     try {
       await backupService.generateMonthBackup(req.params.month);
@@ -455,7 +612,9 @@ router.get("/backups/data/:month", async (req, res) => {
       console.warn("Live backup refresh error (falling back to existing):", genErr.message);
     }
 
-    const data = backupService.getBackupData(req.params.month);
+    const data =
+      backupService.getBackupData(req.params.month) ||
+      (await backupService.buildMonthBackupData(req.params.month));
     if (!data) {
       return res.status(404).json({ error: "Backup data not found for this month" });
     }

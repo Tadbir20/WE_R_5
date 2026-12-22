@@ -33,6 +33,28 @@ function switchTab(tabId) {
   const activeNav = document.getElementById(`nav-${tabId}`);
   if (activeNav) activeNav.classList.add("bg-indigo-800");
 
+  // Update mobile/tablet top header title indicator
+  const mobileTitleEl = document.getElementById("mobileActiveTabLabel");
+  if (mobileTitleEl) {
+    const tabLabels = {
+      dashboard: "ড্যাশবোর্ড",
+      members: "সদস্য",
+      deposits: "টাকা জমা",
+      meals: "মিল এন্ট্রি",
+      expenses: "বাজার খরচ",
+      "member-details": "বিস্তারিত",
+      "my-details": "আমার হিসাব",
+      backups: "ব্যাকআপ",
+      "member-files": "ফাইল ও ছবি",
+    };
+    mobileTitleEl.textContent = tabLabels[tabId] || "";
+  }
+
+  // Auto-close sidebar drawer on mobile & tablet after selecting a menu item
+  if (window.innerWidth < 1024) {
+    closeSidebar();
+  }
+
   if (tabId === "dashboard") {
     if (typeof initDashboardMonth === "function") initDashboardMonth();
     updateDashboard();
@@ -148,11 +170,52 @@ function updateDropdowns() {
   }
 }
 
-// Mobile Sidebar Toggle
+// Mobile & Tablet Sidebar Drawer Controls
+function openSidebar() {
+  const sidebar = document.querySelector("aside");
+  const backdrop = document.getElementById("sidebarBackdrop");
+  if (!sidebar) return;
+  sidebar.classList.remove("hidden");
+  sidebar.classList.add("flex", "fixed", "inset-y-0", "left-0", "z-50", "h-[100dvh]", "sidebar-drawer-open");
+  if (backdrop) backdrop.classList.remove("hidden");
+  document.body.classList.add("overflow-hidden");
+}
+
+function closeSidebar() {
+  const sidebar = document.querySelector("aside");
+  const backdrop = document.getElementById("sidebarBackdrop");
+  if (!sidebar) return;
+  sidebar.classList.add("hidden");
+  sidebar.classList.remove("fixed", "inset-y-0", "left-0", "z-50", "h-[100dvh]", "sidebar-drawer-open");
+  if (backdrop) backdrop.classList.add("hidden");
+  document.body.classList.remove("overflow-hidden");
+}
+
 function toggleSidebar() {
   const sidebar = document.querySelector("aside");
-  sidebar.classList.toggle("hidden");
-  sidebar.classList.toggle("absolute");
-  sidebar.classList.toggle("z-50");
-  sidebar.classList.toggle("h-full");
+  if (!sidebar) return;
+  if (sidebar.classList.contains("hidden")) {
+    openSidebar();
+  } else {
+    closeSidebar();
+  }
 }
+
+// Close mobile drawer with Escape key or when resizing up to desktop
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    closeSidebar();
+  }
+});
+
+window.addEventListener("resize", () => {
+  if (window.innerWidth >= 1024) {
+    const backdrop = document.getElementById("sidebarBackdrop");
+    const sidebar = document.querySelector("aside");
+    if (backdrop) backdrop.classList.add("hidden");
+    if (sidebar) {
+      sidebar.classList.remove("fixed", "inset-y-0", "left-0", "z-50", "h-[100dvh]", "sidebar-drawer-open");
+    }
+    document.body.classList.remove("overflow-hidden");
+  }
+});

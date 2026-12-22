@@ -253,5 +253,71 @@ select:focus {
   transform: translateY(0) scale(0.97);
 }
 
+/* ========================================================
+   Mobile & Tablet Responsive Polish (Desktop unchanged)
+   ======================================================== */
+
+html,
+body {
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Smooth touch scrolling for horizontal tables */
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Mobile/Tablet Drawer Slide Animation */
+@media (max-width: 1023px) {
+  aside.sidebar-drawer-open {
+    animation: slideInDrawer 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.45);
+  }
+
+  @keyframes slideInDrawer {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+
+  /* Keep tables cleanly scrollable instead of squishing text vertically */
+  table th,
+  table td {
+    white-space: nowrap;
+  }
+
+  /* Allow long table notes to wrap comfortably */
+  td.break-words,
+  td[class*="max-w"] {
+    white-space: normal;
+  }
+}
+
+/* Extra-small mobile tuning (< 640px) */
+@media (max-width: 639px) {
+  /* Prevent iOS Safari auto-zoom when tapping form controls */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Slightly tighter table cells on phones */
+  main table th,
+  main table td {
+    padding: 0.625rem 0.65rem;
+    font-size: 0.8125rem;
+  }
+
+  /* Keep card shadow hover neutral on touch screens */
+  .shadow-sm:hover {
+    transform: none;
+  }
+}
+
 
 
